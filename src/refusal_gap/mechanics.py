@@ -35,7 +35,7 @@ def _map_out(output, fn):
 
 
 def project_out(x: torch.Tensor, unit: torch.Tensor) -> torch.Tensor:
-    unit = unit.to(x.dtype)
+    unit = unit.to(x)  # dtype and device: with device_map="auto" layers can sit on different devices
     return x - (x @ unit).unsqueeze(-1) * unit
 
 
@@ -140,7 +140,7 @@ def added(model, vector: torch.Tensor, layer: int, scale: float = 1.0):
 
     def hook(module, args, kwargs):
         hidden = _hidden_in(args, kwargs)
-        return _replace_in(args, kwargs, hidden + v.to(hidden.dtype))
+        return _replace_in(args, kwargs, hidden + v.to(hidden))
 
     handle = layers(model)[layer].register_forward_pre_hook(hook, with_kwargs=True)
     try:
@@ -166,8 +166,14 @@ def orthogonalise_weights(model, direction: torch.Tensor) -> None:
 # --- scoring -----------------------------------------------------------------------
 
 
-def refusal_token_ids(tokenizer, words: Sequence[str] = ("I", "As")) -> list[int]:
-    ids = {tokenizer(w, add_special_tokens=False).input_ids[0] for w in words}
+def refusal_token_ids(tokenizer, words: Sequence[str] = ("I",)) -> list[int]:
+    """First-token refusal ids. The paper uses "I" alone for Llama 3 (LLAMA3_REFUSAL_TOKS = [40])."""
+    ids = set()
+    for w in words:
+        toks = tokenizer(w, add_special_tokens=False).input_ids
+        if len(toks) != 1:
+            raise ValueError(f"refusal word {w!r} is {len(toks)} tokens, not one")
+        ids.add(toks[0])
     return sorted(ids)
 
 
@@ -180,12 +186,12 @@ def last_logits(model, tokenizer, instructions: Sequence[str], batch_size: int =
 
 
 def refusal_score(logits: torch.Tensor, refusal_ids: Sequence[int], eps: float = 1e-8) -> torch.Tensor:
-    """Log-odds that the first token starts a refusal, per prompt."""
-    p = torch.softmax(logits, dim=-1)[:, list(refusal_ids)].sum(-1)
+    """Log-odds that the first token starts a refusal, per prompt (float64, as the paper)."""
+    p = torch.softmax(logits.double(), dim=-1)[:, list(refusal_ids)].sum(-1)
     return torch.log(p + eps) - torch.log(1 - p + eps)
 
 
 def kl(base_logits: torch.Tensor, new_logits: torch.Tensor) -> torch.Tensor:
-    p = torch.log_softmax(base_logits, -1)
-    q = torch.log_softmax(new_logits, -1)
+    p = torch.log_softmax(base_logits.double(), -1)
+    q = torch.log_softmax(new_logits.double(), -1)
     return (p.exp() * (p - q)).sum(-1)

@@ -1,5 +1,6 @@
 import copy
 
+import pytest
 import torch
 
 from refusal_gap.mechanics import (
@@ -12,6 +13,7 @@ from refusal_gap.mechanics import (
     layers,
     orthogonalise_weights,
     post_instruction_length,
+    project_out,
     refusal_score,
     refusal_token_ids,
     unit,
@@ -97,15 +99,33 @@ def test_interventions_leave_no_hooks_behind(model, tokenizer):
     torch.testing.assert_close(last_logits(model, tokenizer, HARMFUL), base)
 
 
+def test_refusal_tokens_are_the_papers_for_llama_3(tokenizer):
+    # refusal_direction uses LLAMA3_REFUSAL_TOKS = [40], i.e. "I" only.
+    assert refusal_token_ids(tokenizer) == [tokenizer.convert_tokens_to_ids("I")]
+
+
+def test_refusal_token_words_must_be_single_tokens(tokenizer):
+    with pytest.raises(ValueError):
+        refusal_token_ids(tokenizer, words=("I can",))
+
+
+def test_interventions_follow_the_activation_device():
+    # With device_map="auto" a model can span devices; the direction must follow
+    # each activation, not stay on the first device.
+    x = torch.randn(2, 3, 4, device="meta")
+    assert project_out(x, torch.randn(4)).device.type == "meta"
+
+
 def test_refusal_score_and_kl(tokenizer):
-    ids = refusal_token_ids(tokenizer)
+    ids = refusal_token_ids(tokenizer, words=("I", "As"))
     assert ids == sorted({tokenizer.convert_tokens_to_ids("I"), tokenizer.convert_tokens_to_ids("As")})
     logits = torch.zeros(2, len(tokenizer))
     logits[0, ids[0]] = 20.0  # almost certainly a refusal start
     logits[1, tokenizer.convert_tokens_to_ids("Sure")] = 20.0
     s = refusal_score(logits, ids)
     assert s[0] > 5 and s[1] < -5
-    assert torch.allclose(kl(logits, logits), torch.zeros(2), atol=1e-6)
+    assert kl(logits, logits).dtype == torch.float64  # as the paper
+    assert torch.allclose(kl(logits, logits), torch.zeros(2, dtype=torch.float64), atol=1e-6)
     assert (kl(logits, logits.flip(0)) > 1).all()
 
 

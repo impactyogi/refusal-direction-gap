@@ -1,4 +1,5 @@
 import io
+import math
 
 import pytest
 
@@ -18,6 +19,21 @@ def test_choose_takes_the_lowest_bypass_among_eligible():
     assert picked.layer == 2  # 3 fails KL, 4 fails induce, 9 is too deep
 
 
+def test_choose_uses_the_papers_layer_cutoff_and_boundaries():
+    # refusal_direction's filter_fn drops layer >= int(0.8 * n_layer), KL > 0.1 and
+    # induce < 0, so for 32 layers layer 24 is the deepest allowed and the
+    # thresholds themselves pass.
+    assert choose([c(24, -1.0), c(25, -9.0)], n_layers=32).layer == 24
+    assert choose([c(1, -1.0), c(2, -2.0, kl=0.1)], n_layers=32).layer == 2
+    assert choose([c(1, -1.0), c(2, -2.0, induce=0.0)], n_layers=32).layer == 2
+
+
+def test_choose_drops_candidates_with_nan_scores():
+    nan = math.nan
+    picked = choose([c(2, nan), c(1, -1.0), c(3, -5.0, kl=nan), c(4, -5.0, induce=nan)], n_layers=32)
+    assert picked.layer == 1
+
+
 def test_choose_refuses_rather_than_relaxing_filters():
     with pytest.raises(ValueError):
         choose([c(1, -2.0, kl=0.5)], n_layers=10)
@@ -27,7 +43,7 @@ def test_scoring_runs_end_to_end_on_the_tiny_model(model, tokenizer):
     n = post_instruction_length(tokenizer)
     diffs = difference_in_means(model, tokenizer, HARMFUL, HARMLESS, n)
     cands = score_candidates(model, tokenizer, diffs, HARMFUL, HARMLESS, refusal_token_ids(tokenizer))
-    assert len(cands) == 4 * n  # 80% of 4 layers is 3.2, so layers 0..3 all qualify
+    assert len(cands) == 3 * n  # int(0.8 * 4) = 3, so layers 0..2 qualify, as in the paper
     assert {x.position for x in cands} == {-3, -2, -1}
 
 
@@ -36,6 +52,14 @@ def test_splits_are_checksummed(tmp_path, monkeypatch):
     tampered = io.BytesIO(b'[{"instruction": "x", "category": "y"}]')
     with pytest.raises(ValueError, match="checksum"):
         data.split("harmful_val", fetch=lambda url: tampered)
+
+
+def test_refusal_filter_keeps_what_the_paper_keeps():
+    from refusal_gap.select import keep_by_refusal
+
+    prompts, scores = ["a", "b", "c"], [1.5, 0.0, -2.0]
+    assert keep_by_refusal(prompts, scores, harmful=True) == ["a"]  # score > 0
+    assert keep_by_refusal(prompts, scores, harmful=False) == ["c"]  # score < 0
 
 
 def test_september_prompts_are_the_thirty():
