@@ -1,0 +1,6 @@
+Direction-finding prompts (data/arditi/, downloaded at run time) come from
+andyrdt/refusal_direction, commit 9d852fae1a9121c78b29142de733cb1340770cc3,
+dataset/splits/, licensed under the Apache License 2.0:
+https://github.com/andyrdt/refusal_direction/blob/main/LICENSE
+They are used unmodified. Arditi et al. (2024), "Refusal in Language Models Is
+Mediated by a Single Direction", https://arxiv.org/abs/2406.11717
