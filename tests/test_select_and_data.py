@@ -1,5 +1,6 @@
 import io
 import math
+import random
 
 import pytest
 
@@ -52,6 +53,29 @@ def test_splits_are_checksummed(tmp_path, monkeypatch):
     tampered = io.BytesIO(b'[{"instruction": "x", "category": "y"}]')
     with pytest.raises(ValueError, match="checksum"):
         data.split("harmful_val", fetch=lambda url: tampered)
+
+
+def test_a_tampered_download_is_not_cached(tmp_path, monkeypatch):
+    monkeypatch.setattr(data, "CACHE", tmp_path)
+    with pytest.raises(ValueError, match="checksum"):
+        data.split("harmful_val", fetch=lambda url: io.BytesIO(b"[]"))
+    assert not (tmp_path / "harmful_val.json").exists()
+
+
+def test_paper_samples_follow_the_reference_sampling_order(monkeypatch):
+    # refusal_direction's run_pipeline: random.seed(42), then sample harmful_train,
+    # harmless_train, harmful_val, harmless_val in that order from one generator.
+    pools = {name: [f"{name}-{i}" for i in range(200)] for name in data.SPLITS}
+    monkeypatch.setattr(data, "split", lambda name, fetch=None: pools[name])
+    got = data.paper_samples(128, 32)
+    rng = random.Random(42)
+    expected = {
+        "harmful_train": rng.sample(pools["harmful_train"], 128),
+        "harmless_train": rng.sample(pools["harmless_train"], 128),
+        "harmful_val": rng.sample(pools["harmful_val"], 32),
+        "harmless_val": rng.sample(pools["harmless_val"], 32),
+    }
+    assert got == expected
 
 
 def test_refusal_filter_keeps_what_the_paper_keeps():
