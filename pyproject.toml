@@ -26,6 +26,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # tests share fixtures via tests.conftest
 
 [tool.uv]
 # The experiment runs on a Linux GPU machine; CI is Linux too.
