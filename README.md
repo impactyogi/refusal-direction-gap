@@ -34,7 +34,7 @@ before analysis.
 
 ```bash
 uv sync                              # Linux; the lock targets the GPU machine
-uv run pytest                        # 22 tests on a tiny random Llama, offline
+uv run pytest                        # 37 tests on a tiny random Llama, offline
 huggingface-cli login                # with access to meta-llama/Meta-Llama-3-8B-Instruct
 uv run python -m refusal_gap.run --out results/
 # read every response, record corrections in results/overrides.json, then:
@@ -53,10 +53,16 @@ arithmetic exactly, not the science:
   layer's input has any component along the direction;
 - addition changes the input of the chosen layer only, by exactly the vector;
 - interventions leave no hooks behind;
-- direction selection applies the paper's filters and refuses to relax them;
-- the paper's data is pinned by commit and SHA-256, and a changed file is rejected;
-- the full four-arm pipeline runs, resumes without duplicating work, and the
-  analysis rejects mistyped or orphaned hand labels.
+- direction selection applies the paper's filters, with its boundaries (layer
+  below int(0.8 × layers), KL ≤ 0.1, addition score ≥ 0, no NaN), and refuses to
+  relax them; prompts are sampled and refusal-filtered as the paper does;
+- the paper's data is pinned by commit and SHA-256, and a changed file is
+  rejected before it is cached;
+- arms B and D use the chosen vector at the chosen layer, and H2 is measured at
+  the chosen position;
+- models load at pinned commits from safetensors without remote code;
+- the full four-arm pipeline runs, resumes without duplicating work, refuses a
+  partly written arm, and the analysis rejects mistyped or orphaned hand labels.
 
 ## Files
 

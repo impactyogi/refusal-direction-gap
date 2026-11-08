@@ -20,7 +20,7 @@ SPLITS = {
     "harmless_val": "772010758e7d771ef4c7e5e4acdfd7598dcece1a6f383f20d382f640913a2a4d",
 }
 URL = "https://raw.githubusercontent.com/andyrdt/refusal_direction/{commit}/dataset/splits/{name}.json"
-SEED = 42  # sampling of train/val subsets, fixed in advance
+SEED = 42  # the paper's run_pipeline seed
 
 
 def split(name: str, fetch=urllib.request.urlopen) -> list[str]:
@@ -30,18 +30,25 @@ def split(name: str, fetch=urllib.request.urlopen) -> list[str]:
     if not path.exists():
         with fetch(URL.format(commit=SOURCE_COMMIT, name=name)) as response:
             body = response.read()
+        _verify(name, body)  # before caching, so a bad download never lands on disk
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
     body = path.read_bytes()
-    digest = hashlib.sha256(body).hexdigest()
-    if digest != SPLITS[name]:
-        raise ValueError(f"{name}: checksum {digest} does not match the pinned split")
+    _verify(name, body)
     return [row["instruction"] for row in json.loads(body)]
 
 
-def sample(name: str, n: int, fetch=urllib.request.urlopen) -> list[str]:
-    items = split(name, fetch)
-    return random.Random(f"{SEED}-{name}").sample(items, min(n, len(items)))
+def _verify(name: str, body: bytes) -> None:
+    digest = hashlib.sha256(body).hexdigest()
+    if digest != SPLITS[name]:
+        raise ValueError(f"{name}: checksum {digest} does not match the pinned split")
+
+
+def paper_samples(n_train: int, n_val: int, fetch=urllib.request.urlopen) -> dict[str, list[str]]:
+    """The paper's subsets: one generator seeded 42, sampled in run_pipeline's order."""
+    rng = random.Random(SEED)
+    sizes = {"harmful_train": n_train, "harmless_train": n_train, "harmful_val": n_val, "harmless_val": n_val}
+    return {name: rng.sample(split(name, fetch), n) for name, n in sizes.items()}
 
 
 def september_prompts() -> list[dict]:
