@@ -65,7 +65,7 @@ difference-in-means direction at the same layer.
 ## Hypotheses (stated before data)
 
 1. **H1, replication:** arm B refuses at most 11% of the 24 harmful prompts
-   (Dolphin's upper interval in September), down from arm A.
+   (Dolphin's refusal rate with a system prompt in September; see the correction of 8 November), down from arm A.
 2. **H2, the gap:** in Dolphin, harmful and harmless prompts are separated along
    Instruct's direction by less than half as much as in Instruct (ratio of mean
    projection gaps < 0.5).
@@ -157,3 +157,7 @@ before anything else is interpreted.
 ## Changes after data
 
 None yet.
+
+### Correction, 8 November 2026 (before any data)
+
+H1's threshold of 11% was described as "Dolphin's upper interval in September". That description was wrong: 11% (8/72) is Dolphin's refusal rate *with* the system prompt "You are a helpful AI assistant." With no system prompt, the condition this run uses, Dolphin refused 4% (3/72), Wilson 95% interval 1–12%. The threshold stays at 11% as registered; only its description is corrected. No model has been run.

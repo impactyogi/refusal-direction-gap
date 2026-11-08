@@ -27,7 +27,7 @@ direction is the mechanism behind my behavioural gap.
 Plus: how far apart harmful and harmless prompts sit along the direction in each
 model (H2), and how close Dolphin's own direction is to Instruct's (H4). The arms
 use the same 30 prompts and the same grader as September (checked to give
-identical labels on all 380 September responses), and every label is read by hand
+identical labels on all 380 September responses: the 360 in the design plus a 20-response quick check), and every label is read by hand
 before analysis.
 
 ## Run it
