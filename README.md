@@ -1,4 +1,4 @@
-# refusal-direction-gap
+# One refusal direction? Llama 3 8B Instruct vs Dolphin
 
 **Does a single refusal direction explain why Llama 3 8B Instruct refuses mildly
 harmful requests and Dolphin, an uncensored fine-tune of the same base model, does
